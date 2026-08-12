@@ -205,6 +205,18 @@
   }
   .nav-links a:hover { color: var(--text); border-color: var(--border-strong); }
 
+  /* ---------- Background canvas ---------- */
+  #bgCanvas {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    z-index: 0;
+    pointer-events: none;
+    display: block;
+  }
+  .ticker, main, footer { position: relative; z-index: 1; }
+
   /* ---------- Ticker ---------- */
   .ticker {
     border-block: 1px solid var(--border);
@@ -637,6 +649,21 @@
   }
   .cred-list li:last-child { border-bottom: none; }
   .cred-mark { color: var(--accent); font-family: "Plex Mono", monospace; font-size: 0.8rem; flex: none; }
+  .cred-list a {
+    color: inherit;
+    text-decoration: none;
+    border-bottom: 1px solid var(--border-strong);
+    padding-bottom: 1px;
+    transition: color 0.15s ease, border-color 0.15s ease;
+  }
+  .cred-list a:hover { color: var(--accent); border-color: var(--accent); }
+  .cred-list a::after {
+    content: " ↗";
+    font-family: "Plex Mono", monospace;
+    font-size: 0.72em;
+    color: var(--text-faint);
+  }
+  .cred-list a:hover::after { color: var(--accent); }
   .edu-card {
     background: var(--bg-raised);
     border: 1px solid var(--border);
@@ -692,6 +719,8 @@
 </style>
 </head>
 <body>
+
+<canvas id="bgCanvas" aria-hidden="true"></canvas>
 
 <header class="nav">
   <div class="wrap nav-row">
@@ -1093,11 +1122,12 @@
     <div class="cred-grid">
       <ul class="cred-list">
         <li><span class="cred-mark">›</span><span>Communication Assertiveness — Personify Leadership Training, <em>From Leader to Leadership</em></span></li>
-        <li><span class="cred-mark">›</span><span>Google AI Professional</span></li>
-        <li><span class="cred-mark">›</span><span>Generative AI for Business Leaders (2025)</span></li>
-        <li><span class="cred-mark">›</span><span>AI Fundamentals — Google</span></li>
-        <li><span class="cred-mark">›</span><span>Introduction to Artificial Intelligence — IBM</span></li>
-        <li><span class="cred-mark">›</span><span>Claude 101 &amp; Claude Code 101</span></li>
+        <li><span class="cred-mark">›</span><span><a href="https://www.coursera.org/account/accomplishments/specialization/P24C5U27PZ7Y" target="_blank" rel="noopener noreferrer">Google AI Professional</a></span></li>
+        <li><span class="cred-mark">›</span><span><a href="https://www.linkedin.com/learning/certificates/a5bab94966f91a5fc387696aeb1594996736bbc4139718377e5ad39d094d3fec" target="_blank" rel="noopener noreferrer">Generative AI for Business Leaders (2025)</a></span></li>
+        <li><span class="cred-mark">›</span><span><a href="https://www.coursera.org/account/accomplishments/verify/MUHVIGGJ21XS" target="_blank" rel="noopener noreferrer">AI Fundamentals — Google</a></span></li>
+        <li><span class="cred-mark">›</span><span><a href="https://www.coursera.org/account/accomplishments/verify/234YXVSNGO45" target="_blank" rel="noopener noreferrer">Introduction to Artificial Intelligence — IBM</a></span></li>
+        <li><span class="cred-mark">›</span><span><a href="https://verify.skilljar.com/c/e6m7zgiek2se" target="_blank" rel="noopener noreferrer">Claude 101</a></span></li>
+        <li><span class="cred-mark">›</span><span><a href="https://verify.skilljar.com/c/mc2yrbf7spvq" target="_blank" rel="noopener noreferrer">Claude Code 101</a></span></li>
       </ul>
       <div class="edu-card">
         <span class="entry-tag">2006 — 2010</span>
@@ -1166,6 +1196,130 @@
   } else {
     document.querySelectorAll('.reveal').forEach(function (el) { el.classList.add('in'); });
   }
+
+  (function () {
+    var canvas = document.getElementById('bgCanvas');
+    if (!canvas || !canvas.getContext) return;
+    var ctx = canvas.getContext('2d');
+    var DPR = Math.min(window.devicePixelRatio || 1, 2);
+    var w = 0, h = 0, particles = [];
+    var mouse = { x: 0, y: 0, active: false };
+    var reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    var raf = null;
+    var lineColor = { r: 124, g: 133, b: 126 };
+    var dotColor = { r: 168, g: 100, b: 26 };
+
+    function hexToRgb(hex) {
+      hex = (hex || '').trim().replace('#', '');
+      if (hex.length === 3) hex = hex.split('').map(function (c) { return c + c; }).join('');
+      var num = parseInt(hex, 16);
+      if (isNaN(num)) return null;
+      return { r: (num >> 16) & 255, g: (num >> 8) & 255, b: num & 255 };
+    }
+
+    function readColors() {
+      var cs = getComputedStyle(document.documentElement);
+      var accent = hexToRgb(cs.getPropertyValue('--accent'));
+      var faint = hexToRgb(cs.getPropertyValue('--text-faint'));
+      if (accent) dotColor = accent;
+      if (faint) lineColor = faint;
+    }
+
+    function resize() {
+      w = window.innerWidth;
+      h = window.innerHeight;
+      canvas.width = w * DPR;
+      canvas.height = h * DPR;
+      canvas.style.width = w + 'px';
+      canvas.style.height = h + 'px';
+      ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+      var count = Math.min(85, Math.max(24, Math.round((w * h) / 24000)));
+      particles = [];
+      for (var i = 0; i < count; i++) {
+        particles.push({
+          x: Math.random() * w,
+          y: Math.random() * h,
+          vx: (Math.random() - 0.5) * 0.22,
+          vy: (Math.random() - 0.5) * 0.22,
+          r: 1 + Math.random() * 1.3
+        });
+      }
+    }
+
+    function draw() {
+      ctx.clearRect(0, 0, w, h);
+      var linkDist = 130, mouseDist = 170, i, j, a, b, dx, dy, d, alpha;
+
+      for (i = 0; i < particles.length; i++) {
+        for (j = i + 1; j < particles.length; j++) {
+          a = particles[i]; b = particles[j];
+          dx = a.x - b.x; dy = a.y - b.y;
+          d = Math.sqrt(dx * dx + dy * dy);
+          if (d < linkDist) {
+            alpha = (1 - d / linkDist) * 0.14;
+            ctx.strokeStyle = 'rgba(' + lineColor.r + ',' + lineColor.g + ',' + lineColor.b + ',' + alpha + ')';
+            ctx.lineWidth = 1;
+            ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
+          }
+        }
+        if (mouse.active) {
+          dx = particles[i].x - mouse.x; dy = particles[i].y - mouse.y;
+          d = Math.sqrt(dx * dx + dy * dy);
+          if (d < mouseDist) {
+            alpha = (1 - d / mouseDist) * 0.4;
+            ctx.strokeStyle = 'rgba(' + dotColor.r + ',' + dotColor.g + ',' + dotColor.b + ',' + alpha + ')';
+            ctx.lineWidth = 1;
+            ctx.beginPath(); ctx.moveTo(particles[i].x, particles[i].y); ctx.lineTo(mouse.x, mouse.y); ctx.stroke();
+          }
+        }
+      }
+
+      for (i = 0; i < particles.length; i++) {
+        a = particles[i];
+        ctx.beginPath();
+        ctx.arc(a.x, a.y, a.r, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(' + dotColor.r + ',' + dotColor.g + ',' + dotColor.b + ',0.32)';
+        ctx.fill();
+      }
+    }
+
+    function tick() {
+      for (var i = 0; i < particles.length; i++) {
+        var p = particles[i];
+        p.x += p.vx; p.y += p.vy;
+        if (p.x < 0) p.x = w; else if (p.x > w) p.x = 0;
+        if (p.y < 0) p.y = h; else if (p.y > h) p.y = 0;
+      }
+      draw();
+      raf = requestAnimationFrame(tick);
+    }
+
+    readColors();
+    resize();
+    draw();
+    if (!reduceMotion) raf = requestAnimationFrame(tick);
+
+    var resizeTimer;
+    window.addEventListener('resize', function () {
+      clearTimeout(resizeTimer);
+      resizeTimer = setTimeout(function () { resize(); draw(); }, 120);
+    });
+
+    window.addEventListener('mousemove', function (e) {
+      mouse.x = e.clientX; mouse.y = e.clientY; mouse.active = true;
+      if (reduceMotion) draw();
+    });
+    window.addEventListener('mouseleave', function () {
+      mouse.active = false;
+      if (reduceMotion) draw();
+    });
+
+    if (window.matchMedia) {
+      window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', function () {
+        readColors(); draw();
+      });
+    }
+  })();
 </script>
 
 </body>
